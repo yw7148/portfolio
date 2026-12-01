@@ -1,9 +1,9 @@
-FROM amazoncorretto:17 as build
+FROM amazoncorretto:17-alpine AS build
 
 WORKDIR /workspace/app
 
 COPY . /workspace/app
-RUN --mount=type=cache,target=/root/.gradle bash ./gradlew clean build
+RUN --mount=type=cache,target=/root/.gradle ./gradlew clean build
 RUN mkdir -p ./build/dependency && (cd ./build/dependency; jar -xf ../libs/portfolio-*[0-9].jar)
 
 FROM amazoncorretto:17
@@ -14,4 +14,4 @@ COPY --from=build ${DEPENDENCY}/BOOT-INF/lib /app/lib
 COPY --from=build ${DEPENDENCY}/META-INF /app/META-INF
 COPY --from=build ${DEPENDENCY}/BOOT-INF/classes /app
 
-ENTRYPOINT ["java","-cp","app:app/lib/*", "-Dspring.profiles.active=${PROFILE}", "me.youngwon.portfolio.PortfolioApplicationKt"]
+ENTRYPOINT ["java", "-cp", "app:app/lib/*", "me.youngwon.portfolio.PortfolioApplicationKt"]

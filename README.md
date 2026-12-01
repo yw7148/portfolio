@@ -140,6 +140,8 @@ The backend contract now starts from OpenAPI YAML.
 - Generated server stubs: `build/generated/openapi/src/main/kotlin`
 - Current REST endpoints in progress: `/api/v1/projects`, `/api/v1/projects/{projectId}/programs`, `/api/v1/contacts`
 
+`GET /admin-api/contacts` is enabled with `PORTFOLIO_ADMIN_TRUST_GATEWAY_IDENTITY=true`. Set it when the backend is reachable only through the gateway. The gateway checks the bearer token and `ADMIN` role, then forwards the verified user ID. The backend records that ID when handling contact list requests.
+
 The backend now targets REST APIs only.
 
 - Legacy Thymeleaf page routes are no longer part of the active runtime path

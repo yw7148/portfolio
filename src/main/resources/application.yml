@@ -3,6 +3,7 @@ spring:
     resources:
       add-mappings: false
   profiles:
+    active: ${PROFILE:}
     group:
       "local": "local-db,local-server"
       "test":  "prod-db,prod-server"
