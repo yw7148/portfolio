@@ -1,5 +1,6 @@
 package me.youngwon.portfolio.api
 
+import me.youngwon.portfolio.contact.ContactQueryUseCase
 import me.youngwon.portfolio.contact.ContactSubmission
 import me.youngwon.portfolio.contact.ContactUseCase
 import me.youngwon.portfolio.project.ProgramView
@@ -19,7 +20,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@WebMvcTest(ProjectsApiController::class, ContactsApiController::class)
+@WebMvcTest(ProjectsApiController::class, ContactsApiController::class, AdminContactsApiController::class)
 class PortfolioRestApiControllerTests {
     @Autowired
     private lateinit var mockMvc: MockMvc
@@ -29,6 +30,9 @@ class PortfolioRestApiControllerTests {
 
     @MockitoBean
     private lateinit var contactUseCase: ContactUseCase
+
+    @MockitoBean
+    private lateinit var contactQueryUseCase: ContactQueryUseCase
 
     @Test
     fun `list projects returns json payload`() {
@@ -143,6 +147,14 @@ class PortfolioRestApiControllerTests {
     fun `legacy root route is not served`() {
         mockMvc.perform(get("/"))
             .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `admin contacts are disabled without trusting the gateway`() {
+        mockMvc.perform(get("/admin-api/contacts").header("X-User-Id", "claimed-admin"))
+            .andExpect(status().isNotFound)
+
+        verifyNoInteractions(contactQueryUseCase)
     }
 
     private fun postContact(

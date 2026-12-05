@@ -5,6 +5,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
+import jakarta.persistence.Lob
 import jakarta.persistence.SequenceGenerator
 import jakarta.persistence.Table
 import java.time.LocalDateTime
@@ -24,6 +25,7 @@ open class ContactJpaEntity {
     @Column(name = "email", nullable = false)
     open lateinit var email: String
 
+    @Lob
     @Column(name = "message", nullable = false)
     open lateinit var message: String
 
