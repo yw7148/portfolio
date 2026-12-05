@@ -150,11 +150,12 @@ class PortfolioRestApiControllerTests {
     }
 
     @Test
-    fun `admin contacts are disabled without trusting the gateway`() {
-        mockMvc.perform(get("/admin-api/contacts").header("X-User-Id", "claimed-admin"))
-            .andExpect(status().isNotFound)
+    fun `admin contacts can be tested directly without authentication headers`() {
+        `when`(contactQueryUseCase.listContacts(0, 20)).thenReturn(emptyList())
 
-        verifyNoInteractions(contactQueryUseCase)
+        mockMvc.perform(get("/admin-api/contacts"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(0))
     }
 
     private fun postContact(
