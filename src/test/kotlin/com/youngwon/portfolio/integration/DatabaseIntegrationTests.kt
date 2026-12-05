@@ -26,12 +26,7 @@ import org.testcontainers.utility.DockerImageName
 
 @Testcontainers(disabledWithoutDocker = true)
 @AutoConfigureMockMvc
-@SpringBootTest(
-    properties = [
-        "spring.jwt.secret=test-secret",
-        "portfolio.admin.trust-gateway-identity=true",
-    ],
-)
+@SpringBootTest(properties = ["spring.jwt.secret=test-secret"])
 class DatabaseIntegrationTests {
     @Autowired
     private lateinit var mockMvc: MockMvc
@@ -78,17 +73,12 @@ class DatabaseIntegrationTests {
     }
 
     @Test
-    fun `admin contact reads use the gateway identity and return uncached contact messages`() {
+    fun `admin contact reads return uncached contact messages without authentication headers`() {
         val longMessage = "가나다라".repeat(500)
         postContact("First").andExpect(status().isCreated)
         postContact(longMessage).andExpect(status().isCreated)
 
         mockMvc.perform(get("/api/v1/contacts")).andExpect(status().isMethodNotAllowed)
-        mockMvc.perform(get("/admin-api/contacts")).andExpect(status().isUnauthorized)
-        mockMvc.perform(get("/admin-api/contacts").header("X-User-Id", "alice", "bob"))
-            .andExpect(status().isUnauthorized)
-        mockMvc.perform(get("/admin-api/contacts").header("X-User-Id", "%0Aadmin"))
-            .andExpect(status().isUnauthorized)
 
         mockMvc.perform(adminContactsRequest().param("size", "1"))
             .andExpect(status().isOk)
@@ -146,7 +136,6 @@ class DatabaseIntegrationTests {
     }
 
     private fun adminContactsRequest() = get("/admin-api/contacts")
-        .header("X-User-Id", "%EA%B4%80%EB%A6%AC%EC%9E%90")
 
     private fun postContact(message: String) = mockMvc.perform(
         post("/api/v1/contacts")
