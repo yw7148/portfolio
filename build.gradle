@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.0.3'
@@ -48,6 +50,63 @@ tasks.named('test') {
 	useJUnitPlatform()
 }
 
+def portfolioContractSpec = layout.projectDirectory.file('src/main/openapi/portfolio-api.yaml')
+def portfolioContractLock = layout.projectDirectory.file('gradle/portfolio-contract.properties')
+def readPortfolioContractLock = {
+	def lock = new Properties()
+	portfolioContractLock.asFile.withInputStream { lock.load(it) }
+	lock
+}
+def sha256 = { byte[] bytes ->
+	MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+}
+
+tasks.register('verifyPortfolioContract') {
+	group = 'verification'
+	description = 'Verifies the checked-in Portfolio API release asset.'
+	inputs.files(portfolioContractSpec, portfolioContractLock)
+
+	doLast {
+		def lock = readPortfolioContractLock()
+		def expectedVersion = lock.getProperty('version', '')
+		def expectedSha256 = lock.getProperty('sha256', '')
+		if (!(expectedVersion ==~ /[0-9]+\.[0-9]+\.[0-9]+/) || !(expectedSha256 ==~ /[a-f0-9]{64}/)) {
+			throw new GradleException("Invalid Portfolio contract lock: ${portfolioContractLock.asFile}")
+		}
+		def actualSha256 = sha256(portfolioContractSpec.asFile.bytes)
+		if (actualSha256 != expectedSha256) {
+			throw new GradleException(
+				"Portfolio contract portfolio/v${expectedVersion} SHA-256 mismatch. " +
+				"Expected ${expectedSha256}, got ${actualSha256}. Restore the release asset or run updatePortfolioContract."
+			)
+		}
+	}
+}
+
+tasks.register('updatePortfolioContract') {
+	group = 'build setup'
+	description = 'Pins a downloaded Portfolio release asset after checking its release SHA-256.'
+
+	doLast {
+		def releaseVersion = providers.gradleProperty('portfolioContractVersion').getOrElse('')
+		def releaseSha256 = providers.gradleProperty('portfolioContractSha256').getOrElse('')
+		def downloadedSpec = providers.gradleProperty('portfolioContractFile').getOrElse('')
+		if (!(releaseVersion ==~ /[0-9]+\.[0-9]+\.[0-9]+/) || !(releaseSha256 ==~ /[a-f0-9]{64}/) || !downloadedSpec) {
+			throw new GradleException('Provide portfolioContractVersion, portfolioContractSha256 and portfolioContractFile. See README.md.')
+		}
+		def lock = readPortfolioContractLock()
+		if (releaseVersion == lock.getProperty('version') && releaseSha256 != lock.getProperty('sha256')) {
+			throw new GradleException("Portfolio contract portfolio/v${releaseVersion} is already pinned with a different SHA-256.")
+		}
+		def bytes = file(downloadedSpec).bytes
+		if (sha256(bytes) != releaseSha256) {
+			throw new GradleException("SHA-256 mismatch for ${downloadedSpec}.")
+		}
+		portfolioContractSpec.asFile.bytes = bytes
+		portfolioContractLock.asFile.setText("version=${releaseVersion}\nsha256=${releaseSha256}\n", 'UTF-8')
+	}
+}
+
 def openApiOutputDir = layout.buildDirectory.dir('generated/openapi').get().asFile.absolutePath
 
 sourceSets {
@@ -66,7 +125,7 @@ kotlin {
 openApiGenerate {
 	generatorName.set('kotlin-spring')
 	library.set('spring-boot')
-	inputSpec.set("$projectDir/src/main/openapi/portfolio-api.yaml")
+	inputSpec.set(portfolioContractSpec.asFile.absolutePath)
 	outputDir.set(openApiOutputDir)
 	packageName.set('me.youngwon.portfolio.generated')
 	apiPackage.set('me.youngwon.portfolio.generated.api')
@@ -85,7 +144,11 @@ openApiGenerate {
 }
 
 openApiValidate {
-	inputSpec.set("$projectDir/src/main/openapi/portfolio-api.yaml")
+	inputSpec.set(portfolioContractSpec.asFile.absolutePath)
+}
+
+tasks.named('openApiValidate') {
+	dependsOn tasks.named('verifyPortfolioContract')
 }
 
 tasks.named('check') {
