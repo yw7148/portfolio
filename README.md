@@ -93,7 +93,7 @@ docker build -t yw7148/portfolio:latest .
 
 GitHub Actions workflows now handle the repository CI/CD flow.
 
-- Push to `main`: runs `clean test bootJar`
+- Pull requests and pushes to `main`: run `clean test bootJar`
 - Push a Git tag: runs build/test, creates a GitHub Release, then publishes Docker images to Docker Hub
 
 ### Required GitHub repository secrets
@@ -132,13 +132,29 @@ docker run --pull always -d --name portfolio -p 9001:9001 \
 
 ## 📄 API Contract
 
-The backend contract now starts from OpenAPI YAML.
+The backend generates Kotlin/Spring code from the Portfolio release pinned by version and SHA-256 in `gradle/portfolio-contract.properties`. Normal builds, including forks and offline builds with cached Gradle dependencies, verify the checked-in copy without GitHub credentials. [Portfolio contract source](https://github.com/yw7148/youngwon-api-contracts/blob/main/specs/portfolio/openapi.yaml)
 
-- Spec location: `src/main/openapi/portfolio-api.yaml`
+- Verified release copy: `src/main/openapi/portfolio-api.yaml`
+- Verify SHA-256: `./gradlew verifyPortfolioContract`
 - Validate spec: `./gradlew openApiValidate`
 - Generate Kotlin/Spring stubs: `./gradlew openApiGenerate`
 - Generated server stubs: `build/generated/openapi/src/main/kotlin`
-- Current REST endpoints in progress: `/api/v1/projects`, `/api/v1/projects/{projectId}/programs`, `/api/v1/contacts`
+- REST endpoints: `/api/v1/projects`, `/api/v1/projects/{projectId}/programs`, `/api/v1/contacts`, `/admin-api/contacts`
+
+Edit the contract in the contract repository and publish its release before updating the backend copy. With read access to that repository, download and verify the assets locally, then update the pin and the copy together.
+
+```sh
+version=0.1.0
+assets=$(mktemp -d)
+gh release download "portfolio/v$version" --repo yw7148/youngwon-api-contracts \
+  --pattern portfolio-api.yaml --pattern '*.tgz' --pattern SHA256SUMS --dir "$assets"
+(cd "$assets" && shasum -a 256 -c SHA256SUMS)
+./gradlew updatePortfolioContract \
+  -PportfolioContractVersion="$version" \
+  -PportfolioContractFile="$assets/portfolio-api.yaml" \
+  -PportfolioContractSha256="$(awk '$2 == "portfolio-api.yaml" { print $1 }' "$assets/SHA256SUMS")"
+./gradlew clean test bootJar
+```
 
 The local backend serves `GET /admin-api/contacts` without authentication headers. In production the Gateway checks the bearer token and `ADMIN` role, and Kubernetes NetworkPolicy permits backend HTTP access from Gateway Pods.
 
@@ -163,7 +179,7 @@ Current state:
 - Spring Boot `4.0.3`
 - REST-only backend runtime
 - Kotlin package namespace `me.youngwon.portfolio`
-- OpenAPI-first contract in `src/main/openapi/portfolio-api.yaml`
+- Versioned OpenAPI release copy in `src/main/openapi/portfolio-api.yaml`
 - Spring Modulith-based `contact` / `project` modules
 - Flyway-managed Oracle schema
 - GitHub Actions-based CI/CD and Docker packaging
