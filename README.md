@@ -1,194 +1,87 @@
-# Youngwon's Portfolio
-> Backend/Full-stack Developer **Youngwon**  
-> Portfolio url: http://youngwon.me  
-> Youngwon's server configuration: https://github.com/yw7148/server
+# Portfolio API
 
-Welcome to my Backend developer portfolio repository! This project showcases my skills and projects as a backend developer, including various technologies and tools I've mastered.
+포트폴리오의 프로젝트와 사용 기술을 조회하고, 문의를 접수해 Oracle에 저장하는 Kotlin·Spring Boot REST API입니다.
+[youngwon.me](https://youngwon.me)의 공개 홈은 정적 콘텐츠로 구성되며, 프런트엔드 저장소에서 API를 호출하는 예제를 제공합니다.
 
-![youngwon](https://github.com/yw7148/Portfolio_Backend/assets/71220342/18b6f1a7-82c1-4f8c-a779-350cfef28dea)
+[프런트엔드 앱](https://github.com/yw7148/youngwon-frontend/tree/main/apps/portfolio) · [프로젝트 조회 예제](https://github.com/yw7148/youngwon-frontend/tree/main/examples/portfolio-sdk) · [OpenAPI 명세](src/main/openapi/portfolio-api.yaml) · [로컬 실행](#로컬-실행)
 
-## 🚀 Features
-
-- **REST API**: Project listing, project program listing, and contact submission APIs.
-- **Contract-first API**: OpenAPI YAML drives generated Kotlin/Spring interfaces and request/response models.
-- **Oracle persistence**: Oracle Database integration with Flyway-managed schema migrations.
-- **Modular backend**: Spring Modulith separates contact and project modules.
-- **Testing**: Unit, web MVC, architecture, and Oracle Testcontainers integration tests.
-- **Deployment packaging**: GitHub Actions and Docker build the deployable application image.
-
-## 🗺️ Roadmap
-
-- JWT-based authentication and authorization.
-- Login, registration, and OAuth integration.
-- Additional portfolio runtime features beyond the current REST API surface.
-
-## 🛠️ Technologies Used
-> for DevOps information, please refer [Server Repository](https://github.com/yw7148/Server)
-- **Backend**: Spring Boot 4.0.3 (Java 17, Kotlin, package namespace `me.youngwon.portfolio`)
-- **Database**: Oracle Database Free (Local/Test), Oracle Database (Production)
-- **Testing**: Spring Test (JUnit)
-- **Containerization**: Docker
-- **CI/CD**: GitHub Actions
-- **Others**: OpenAPI Generator, Spring Modulith, Flyway
-
-## 📂 Project Structure
-
-```
-.
-├── src
-|   ├── main
-│   |   ├── kotlin
-│   |   ├── openapi
-│   |   └── resources
-│   └── test
-├── Dockerfile
-├── build.gradle
-├── .github/workflows
-│   ├── ci.yml
-│   └── release.yml
-├── docs
-│   └── refactoring-to-kotlin.md
-├── LICENSE
-└── README.md
+```sh
+curl -fsS https://portfolio-api.youngwon.me/api/v1/projects
 ```
 
-## 📖 Getting Started
+프로젝트 목록을 JSON 배열로 반환합니다. 등록된 프로젝트가 없으면 `[]`를 반환합니다.
 
-### Prerequisites
+## API
 
-- Docker
+- `GET /api/v1/projects` — 프로젝트 목록
+- `GET /api/v1/projects/{projectId}/programs` — 해당 프로젝트에서 사용한 기술과 관련 링크
+- `POST /api/v1/contacts` — `name`, `email`, `message`를 받아 문의를 저장하고 `201 Created`와 `{"success":true}` 반환
+- `GET /admin-api/contacts` — 접수된 문의를 최신순으로 조회하며 `page`와 `size`로 페이지 지정
 
-### Local Oracle DB
+운영 환경에서는 Gateway가 관리자 API의 Bearer 토큰과 `ADMIN` 역할을 확인하며, Kubernetes NetworkPolicy가 백엔드 HTTP 접근을 Gateway 파드로 제한합니다. 백엔드에 직접 연결하면 관리자 API가 인증 헤더 없이 응답하므로 서버 포트를 외부에 직접 공개하지 마세요. [Gateway](https://github.com/yw7148/gateway-server) · [운영 설정](https://github.com/yw7148/server/tree/main/apps/portfolio)
 
-```bash
-docker compose up -d
+<a name="local-oracle-db"></a>
+
+## 로컬 실행
+
+JDK 17과 Docker Compose가 필요합니다. 저장소 루트에서 Oracle이 준비될 때까지 기다린 뒤 서버를 시작합니다.
+
+```sh
+docker compose up -d --wait oracle
+PROFILE=local SERVER_ADDRESS=127.0.0.1 ./gradlew bootRun
 ```
 
-Default local connection:
+다른 터미널에서 `curl -fsS http://127.0.0.1:8080/api/v1/projects`로 확인합니다. Flyway가 스키마를 만들고, 새 DB의 프로젝트 목록은 비어 있습니다.
 
-- URL: `jdbc:oracle:thin:@localhost:1521/FREEPDB1`
-- Username: `portfolio`
-- Password: `portfolio`
+- 기본 DB 주소는 `jdbc:oracle:thin:@localhost:1521/FREEPDB1`이고, 로컬 사용자와 비밀번호는 모두 `portfolio`입니다. 앱에서 `LOCAL_DB_URL`, `LOCAL_DB_USER`, `LOCAL_DB_PW`로 바꿀 수 있습니다.
+- 연결이 실패하면 `docker compose ps`에서 Oracle이 `healthy`인지 확인하고, 포트 `1521` 충돌 여부와 Compose·앱의 DB 설정을 확인하세요. DB를 중지하려면 `docker compose stop oracle`을 실행합니다.
 
-### Build docker image
-> In my case, *--platform linux/amd64,linux/arm64* is added to support multi-platform (my production environment is *linux/arm64*)
+## 빌드와 테스트
 
-> to build multi-platform image, docker buildx builder is required in *docker build* environment:  
-> *docker buildx create --name mybuilder --bootstrap --use*  
-> for more information: [Multi-Platform Images | Docker Docs](https://docs.docker.com/build/building/multi-platform/)
-```bash
-DOCKER_BUILDKIT=1 docker buildx build \
-    --platform linux/amd64,linux/arm64 \
-    -t yw7148/portfolio:latest \
-    .
+```sh
+./gradlew clean test bootJar
 ```
 
-For a single-platform local image:
+빌드는 저장소에 포함된 명세의 SHA-256을 검증하고 Kotlin/Spring 인터페이스와 모델을 생성합니다. Gradle 의존성을 처음 받으려면 인터넷 연결이 필요하며, 일반 빌드에는 GitHub 인증이 필요 없습니다.
 
-```bash
-docker build -t yw7148/portfolio:latest .
-```
+테스트는 단위·MVC·모듈 경계·Oracle 통합 테스트로 구성됩니다. Oracle 통합 테스트는 Testcontainers가 별도 DB를 시작하므로 Compose DB를 미리 띄울 필요가 없습니다. Docker를 사용할 수 없으면 Oracle 통합 테스트가 건너뛰어집니다. [CI 워크플로](.github/workflows/ci.yml)
 
-## CI/CD
+## 코드 살펴보기
 
-GitHub Actions workflows now handle the repository CI/CD flow.
+- [프로젝트 조회](src/main/kotlin/me/youngwon/portfolio/api/ProjectsApiController.kt)와 [문의 접수](src/main/kotlin/me/youngwon/portfolio/api/ContactsApiController.kt)에서 각 요청의 진입점을 볼 수 있습니다. 도메인 로직은 Spring Modulith의 [project](src/main/kotlin/me/youngwon/portfolio/project)와 [contact](src/main/kotlin/me/youngwon/portfolio/contact) 모듈에 있습니다.
+- [Flyway 마이그레이션](src/main/resources/db/migration)에서 테이블과 인덱스 변경 이력을, [Kotlin 전환 기록](docs/refactoring-to-kotlin.md)에서 REST API 구조로 옮긴 배경을 볼 수 있습니다.
 
-- Pull requests and pushes to `main`: run `clean test bootJar`
-- Push a Git tag: runs build/test, creates a GitHub Release, then publishes Docker images to Docker Hub
+<details>
+<summary>외부 API 계약 업데이트</summary>
 
-### Required GitHub repository secrets
+빌드는 버전과 SHA-256을 기록한 [계약 고정 파일](gradle/portfolio-contract.properties)과 저장소의 [OpenAPI 사본](src/main/openapi/portfolio-api.yaml)을 사용합니다. 명세만 검증하려면 `./gradlew openApiValidate`를, 서버 코드를 생성하려면 `./gradlew openApiGenerate`를 실행합니다. 생성 경로는 `build/generated/openapi/src/main/kotlin`입니다.
 
-- `DOCKERHUB_USERNAME`
-- `DOCKERHUB_TOKEN`
-
-### Docker image tags published on release
-
-- `yw7148/portfolio:<git-tag>`
-- `yw7148/portfolio:latest`
-
-## Deploy
-
-#### Before deploy with Docker, an env file is required
-
-`.env`
-
-```dotenv
-DB_URL=
-DB_USER=
-DB_PW=
-JWT_SECRET=
-```
-
-The `prod` profile activates `prod-db` and `prod-server`, so the application listens on port `9001`.
-
-#### Run Docker container
-
-```bash
-docker run --pull always -d --name portfolio -p 9001:9001 \
-    -e PROFILE=prod \
-    --env-file ${path_to_envfile} \
-    yw7148/portfolio:latest
-```
-
-## 📄 API Contract
-
-The backend generates Kotlin/Spring code from the Portfolio release pinned by version and SHA-256 in `gradle/portfolio-contract.properties`. Normal builds, including forks and offline builds with cached Gradle dependencies, verify the checked-in copy without GitHub credentials. [Portfolio contract source](https://github.com/yw7148/youngwon-api-contracts/blob/main/specs/portfolio/openapi.yaml)
-
-- Verified release copy: `src/main/openapi/portfolio-api.yaml`
-- Verify SHA-256: `./gradlew verifyPortfolioContract`
-- Validate spec: `./gradlew openApiValidate`
-- Generate Kotlin/Spring stubs: `./gradlew openApiGenerate`
-- Generated server stubs: `build/generated/openapi/src/main/kotlin`
-- REST endpoints: `/api/v1/projects`, `/api/v1/projects/{projectId}/programs`, `/api/v1/contacts`, `/admin-api/contacts`
-
-Edit the contract in the contract repository and publish its release before updating the backend copy. With read access to that repository, download and verify the assets locally, then update the pin and the copy together.
+계약은 비공개 `yw7148/youngwon-api-contracts` 저장소에서 수정하고 릴리스합니다. 읽기 권한이 있는 유지보수자는 아래의 `version`을 배포된 버전으로 바꿔 릴리스 자산을 검증한 뒤 사본과 고정 파일을 함께 갱신합니다.
 
 ```sh
 version=0.1.0
 assets=$(mktemp -d)
 gh release download "portfolio/v$version" --repo yw7148/youngwon-api-contracts \
   --pattern portfolio-api.yaml --pattern '*.tgz' --pattern SHA256SUMS --dir "$assets"
-(cd "$assets" && shasum -a 256 -c SHA256SUMS)
-./gradlew updatePortfolioContract \
-  -PportfolioContractVersion="$version" \
-  -PportfolioContractFile="$assets/portfolio-api.yaml" \
-  -PportfolioContractSha256="$(awk '$2 == "portfolio-api.yaml" { print $1 }' "$assets/SHA256SUMS")"
+(cd "$assets" && shasum -a 256 -c SHA256SUMS) && \
+  ./gradlew updatePortfolioContract \
+    -PportfolioContractVersion="$version" \
+    -PportfolioContractFile="$assets/portfolio-api.yaml" \
+    -PportfolioContractSha256="$(awk '$2 == "portfolio-api.yaml" { print $1 }' "$assets/SHA256SUMS")"
 ./gradlew clean test bootJar
 ```
 
-The local backend serves `GET /admin-api/contacts` without authentication headers. In production the Gateway checks the bearer token and `ADMIN` role, and Kubernetes NetworkPolicy permits backend HTTP access from Gateway Pods.
+</details>
 
-The backend now targets REST APIs only.
+<details>
+<summary>릴리스와 운영 설정</summary>
 
-- Legacy Thymeleaf page routes are no longer part of the active runtime path
-- Static resource mappings are disabled in application configuration
-- Integration tests use Oracle Testcontainers, so build/test does not need an external DB connection
-- Flyway migrations use `m.n.i` version names such as `V0.0.1__baseline_schema.sql`
-- Logical relations are managed with indexed columns instead of physical foreign key constraints
+[릴리스 워크플로](.github/workflows/release.yml)는 Git 태그를 푸시하면 테스트 후 GitHub Release를 만들고, `yw7148/portfolio` 이미지를 태그 버전과 `latest`로 Docker Hub에 게시합니다. 이미지 게시에는 `DOCKERHUB_USERNAME`과 `DOCKERHUB_TOKEN`이 필요합니다.
 
-## ✅ Current Checkpoint
+운영에서는 `PROFILE=prod`로 포트 `9001`을 사용하고, `DB_URL`, `DB_USER`, `DB_PW`를 런타임 환경 변수로 주입합니다. [프로필 설정](src/main/resources/application.yml) · [GitOps 배포 설정](https://github.com/yw7148/server/tree/main/apps/portfolio)
 
-The repository currently passes this verification baseline:
+</details>
 
-```bash
-./gradlew clean test openApiValidate openApiGenerate bootJar
-```
+## 라이선스
 
-Current state:
-
-- Spring Boot `4.0.3`
-- REST-only backend runtime
-- Kotlin package namespace `me.youngwon.portfolio`
-- Versioned OpenAPI release copy in `src/main/openapi/portfolio-api.yaml`
-- Spring Modulith-based `contact` / `project` modules
-- Flyway-managed Oracle schema
-- GitHub Actions-based CI/CD and Docker packaging
-
-## 📬 Contact
-
-- **Email**: youngwon@youngwon.me
-- **Portfolio**: [Home](http://youngwon.me), [CV Page](http://youngwon.me/portfolio/cv)
-
-## 📝 License
-
-Distributed under the MIT License. See `LICENSE` for more information.
+[MIT](LICENSE)
