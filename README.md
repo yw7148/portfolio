@@ -20,6 +20,8 @@ curl -fsS https://portfolio-api.youngwon.me/api/v1/projects
 
 운영 환경에서는 Gateway가 관리자 API의 Bearer 토큰과 `ADMIN` 역할을 확인하며, Kubernetes NetworkPolicy가 백엔드 HTTP 접근을 Gateway 파드로 제한합니다. 백엔드에 직접 연결하면 관리자 API가 인증 헤더 없이 응답하므로 서버 포트를 외부에 직접 공개하지 마세요. [Gateway](https://github.com/yw7148/gateway-server) · [운영 설정](https://github.com/yw7148/server/tree/main/apps/portfolio)
 
+<a name="local-oracle-db"></a>
+
 ## 로컬 실행
 
 JDK 17과 Docker Compose가 필요합니다. 저장소 루트에서 Oracle이 준비될 때까지 기다린 뒤 서버를 시작합니다.
